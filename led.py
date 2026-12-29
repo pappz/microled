@@ -9,6 +9,8 @@ except:
     from moc.machine import Pin
     import time
 
+_YIELD_MS = 10
+
 
 def hsl_to_rgb(i_h, i_s, i_l):
     h = (i_h % 360) / 360.0
@@ -57,7 +59,6 @@ def hsl_convert(c, t1,t2):
 class Led:
     color = (0, 0, 0)
     np = neopixel.NeoPixel(Pin(0), 144)
-    in_progress = False
 
     def __init__(self):
         #self.demo()
@@ -84,9 +85,11 @@ class Led:
             self.np.write()
             time.sleep_ms(5)
 
+    def refresh(self):
+        self.np.write()
+
     async def fade(self, r, g, b, max_steps=50, sleep_time=None):
         await self.__fade(r,g,b, max_steps, sleep_time)
-        self.in_progress = False
 
     async def __fade(self, r, g, b, max_steps=50, sleep_time=None):
         diff = [0] * 3
@@ -95,9 +98,10 @@ class Led:
         diff[2] = self.color[2] - b
         n_steps = self.__calc_steps(max_steps, diff)
 
-        diff[0] = diff[0] / n_steps
-        diff[1] = diff[1] / n_steps
-        diff[2] = diff[2] / n_steps
+        if n_steps > 0:
+            diff[0] = diff[0] / n_steps
+            diff[1] = diff[1] / n_steps
+            diff[2] = diff[2] / n_steps
         float_color = list(self.color)
         for i in range(1, n_steps):
             float_color[0] -= diff[0]
@@ -108,6 +112,8 @@ class Led:
             self.np.write()
             if sleep_time:
                 await asyncio.sleep(sleep_time)
+            else:
+                await asyncio.sleep_ms(_YIELD_MS)
 
         self.color = (r, g, b)
         self.np.fill(self.color)
@@ -124,7 +130,7 @@ class Led:
             h = self.__random_range(0, 360)
             s = self.__random_range(70, 80)
             color = hsl_to_rgb(h, s, 24)
-            await self.__fade(color[0], color[1], color[2], max_steps=255, sleep_time=self.__random_range(0.5, 0.9))
+            await self.__fade(color[0], color[1], color[2], max_steps=255, sleep_time=self.__random_range(500, 900) / 1000)
             await asyncio.sleep(self.__random_range(7, 13))
 
     @staticmethod

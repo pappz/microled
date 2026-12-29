@@ -39,12 +39,27 @@ def on_hard_reset():
         import sys
         sys.exit()
 
-    mynetwork.connect_and_wait()
-    if not mynetwork.is_connected():
+    if not connect_network():
         print("failed to connect to net")
         return
 
     ota_check()
+
+
+def connect_network():
+    try:
+        mynetwork.connect_and_wait()
+    except mynetwork.WifiError as e:
+        print(str(e))
+    return mynetwork.is_connected()
+
+
+def reset():
+    try:
+        from machine import reset
+    except:
+        from moc.machine import reset
+    reset()
 
 
 def gc():
@@ -53,22 +68,20 @@ def gc():
 
 
 def main():
+    import powermgm
+    if not powermgm.is_woke_from_deep_sleep():
+        import blinker
+        blinker.on()
+        on_hard_reset()
+
+    import app
+    app.on_wake_up()
+    connect_network()
     try:
-        import powermgm
-        if not powermgm.is_woke_from_deep_sleep():
-            import blinker
-            blinker.on()
-            on_hard_reset()
-
-        import app
-        app.on_wake_up()
-        mynetwork.connect_and_wait()
-        if mynetwork.is_connected():
-            app.on_network_ready()
-    except mynetwork.WifiError as e:
-        print(str(e))
-
-    # deep_sleep()
+        app.run()
+    except Exception as e:
+        print("app failed: %r" % e)
+    reset()
 
 
 if __name__ == '__main__':

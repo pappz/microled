@@ -3,6 +3,9 @@ import json
 import led
 import uasyncio as asyncio
 
+_POLL_INTERVAL_MS = 200
+_REFRESH_INTERVAL = 2
+
 _led = led.Led()
 task = None
 
@@ -11,44 +14,44 @@ def on_wake_up():
     _led.run_effect()
 
 
-def on_network_ready():
-    print("on wake up")
-    mqtt.connect(on_command)
+def run():
+    mqtt.set_callback(on_command)
+    asyncio.run(main_loop())
+
+
+async def main_loop():
+    asyncio.create_task(refresh_loop())
+    await mqtt.connect()
     while True:
-        asyncio.run(start())
+        await mqtt.poll()
+        await asyncio.sleep_ms(_POLL_INTERVAL_MS)
 
 
-async def check_msg():
+async def refresh_loop():
     while True:
-        while _led.in_progress:
-            mqtt.check_msg()
-            await asyncio.sleep_ms(500)
-        mqtt.wait_for_msg()
-
-
-async def start():
-    await asyncio.create_task(check_msg())
+        await asyncio.sleep(_REFRESH_INTERVAL)
+        _led.refresh()
 
 
 def on_command(topic, msg):
-    print(f'new msg (%s, %s)', (topic, msg))
+    print('new msg', topic, msg)
     try:
         jmsg = json.loads(msg)
+        action = jmsg["action"]
         global task
-        if task:
-            task.cancel()
 
-        if jmsg["action"] is "off":
+        if action == "off":
             print('cmd: off')
-            _led.in_progress = True
+            _cancel_task()
             task = asyncio.create_task(_led.fade(0, 0, 0))
-        elif jmsg["action"] is "demo":
+        elif action == "demo":
             print('cmd: demo')
-            _led.in_progress = True
+            _cancel_task()
             task = asyncio.create_task(_led.demo())
-        elif jmsg["action"] is "reboot":
+        elif action == "reboot":
             print('cmd: reboot')
             import machine
+            _cancel_task()
             _led.fade_out()
             machine.reset()
 
@@ -57,3 +60,8 @@ def on_command(topic, msg):
         return
 
 
+def _cancel_task():
+    global task
+    if task:
+        task.cancel()
+        task = None
