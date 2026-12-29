@@ -58,7 +58,7 @@ def hsl_convert(c, t1,t2):
 
 class Led:
     color = (0, 0, 0)
-    np = neopixel.NeoPixel(Pin(0), 144)
+    np = neopixel.NeoPixel(Pin(4), 144)
 
     def __init__(self):
         #self.demo()
