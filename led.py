@@ -10,6 +10,7 @@ except:
     import time
 
 _YIELD_MS = 10
+_MIN_HUE_STEP = 60
 
 
 def hsl_to_rgb(i_h, i_s, i_l):
@@ -127,7 +128,7 @@ class Led:
         await asyncio.sleep(5)
 
         while True:
-            h = self.__random_range(0, 360)
+            h = (h + self.__random_range(_MIN_HUE_STEP, 360 - _MIN_HUE_STEP)) % 360
             s = self.__random_range(70, 80)
             color = hsl_to_rgb(h, s, 24)
             await self.__fade(color[0], color[1], color[2], max_steps=255, sleep_time=self.__random_range(300, 700) / 1000)
